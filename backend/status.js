@@ -117,9 +117,78 @@ async function getServiceSummary(serviceId, hours = config.trendWindowHours) {
   };
 }
 
+async function getTrendDataByRange(serviceId, from, to) {
+  const results = await storage.checkResults.getByTimeRange(serviceId, from, to);
+
+  const rangeMs = moment(to).diff(moment(from), 'minutes');
+  const slotMinutes = Math.max(5, Math.ceil(rangeMs / 96));
+  const slots = [];
+  const slotData = new Map();
+
+  let current = moment(from).startOf('minute');
+  const end = moment(to).startOf('minute');
+
+  while (current <= end) {
+    const key = current.format('YYYY-MM-DD HH:mm');
+    slots.push(key);
+    slotData.set(key, []);
+    current = current.add(slotMinutes, 'minutes');
+  }
+
+  for (const r of results) {
+    const tm = moment(r.timestamp).startOf('minute');
+    const slotStart = moment(from).startOf('minute');
+    const diff = tm.diff(slotStart, 'minutes');
+    const slotIndex = Math.floor(diff / slotMinutes);
+    if (slotIndex >= 0 && slotIndex < slots.length) {
+      slotData.get(slots[slotIndex]).push(r);
+    }
+  }
+
+  return slots.map(slot => {
+    const data = slotData.get(slot);
+    const calc = calculateAvailability(data);
+    return {
+      timestamp: slot,
+      availability: calc.availability,
+      avgResponseTime: calc.avgResponseTime,
+      checks: calc.totalChecks
+    };
+  });
+}
+
+async function getComparisonData(serviceId, fromA, toA, fromB, toB) {
+  const [dataA, dataB] = await Promise.all([
+    getTrendDataByRange(serviceId, fromA, toA),
+    getTrendDataByRange(serviceId, fromB, toB)
+  ]);
+
+  const statsA = computePeriodStats(dataA);
+  const statsB = computePeriodStats(dataB);
+
+  return { periodA: { from: fromA, to: toA, data: dataA, stats: statsA }, periodB: { from: fromB, to: toB, data: dataB, stats: statsB } };
+}
+
+function computePeriodStats(data) {
+  if (!data || data.length === 0) {
+    return { avgAvailability: 0, avgResponseTime: 0, totalChecks: 0, faultCount: 0, hasData: false };
+  }
+  const withData = data.filter(d => d.checks > 0);
+  if (withData.length === 0) {
+    return { avgAvailability: 0, avgResponseTime: 0, totalChecks: 0, faultCount: 0, hasData: false };
+  }
+  const avgAvailability = withData.reduce((s, d) => s + d.availability, 0) / withData.length;
+  const avgResponseTime = withData.reduce((s, d) => s + d.avgResponseTime, 0) / withData.length;
+  const totalChecks = withData.reduce((s, d) => s + d.checks, 0);
+  const faultCount = withData.filter(d => d.availability < 80).length;
+  return { avgAvailability: Math.round(avgAvailability * 100) / 100, avgResponseTime: Math.round(avgResponseTime), totalChecks, faultCount, hasData: true };
+}
+
 module.exports = {
   calculateAvailability,
   getTrendData,
+  getTrendDataByRange,
+  getComparisonData,
   getServiceStatus,
   getServiceSummary
 };

@@ -129,6 +129,23 @@ router.get('/services/:id/trend', async (req, res) => {
   }
 });
 
+router.get('/services/:id/trend-compare', async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { fromA, toA, fromB, toB } = req.query;
+    if (!fromA || !toA || !fromB || !toB) {
+      return res.status(400).json({ error: 'fromA, toA, fromB, toB query params are required' });
+    }
+    const svc = await storage.services.getById(id);
+    if (!svc) return res.status(404).json({ error: 'Service not found' });
+    const data = await status.getComparisonData(id, fromA, toA, fromB, toB);
+    res.json({ serviceId: id, ...data });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 router.get('/services/:id/results', async (req, res) => {
   try {
     const id = req.params.id;

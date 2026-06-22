@@ -4,7 +4,7 @@ import { useApp } from '../App.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import Modal from '../components/Modal.jsx'
 import MiniAvailabilityBars from '../components/MiniAvailabilityBars.jsx'
-import { AvailabilityTrendChart, HourSelector } from '../components/Charts.jsx'
+import { AvailabilityTrendChart, HourSelector, ComparisonChart } from '../components/Charts.jsx'
 import { formatRelativeTime } from '../lib/utils'
 
 function ServiceCard({ service, onClick, selected }) {
@@ -64,6 +64,7 @@ function ServiceCard({ service, onClick, selected }) {
 
 function ServiceDetailPanel({ service, onClose }) {
   const [hours, setHours] = useState(24)
+  const [chartMode, setChartMode] = useState('trend')
 
   if (!service) return null
 
@@ -72,6 +73,30 @@ function ServiceDetailPanel({ service, onClose }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
         <StatusBadge status={service.summary?.status} size="lg" />
         <div style={{ flex: 1 }} />
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            onClick={() => setChartMode('trend')}
+            style={{
+              padding: '6px 14px', borderRadius: 6, border: 'none',
+              background: chartMode === 'trend' ? '#6366f1' : '#f3f4f6',
+              color: chartMode === 'trend' ? '#fff' : '#374151',
+              cursor: 'pointer', fontSize: 13, fontWeight: chartMode === 'trend' ? 600 : 400
+            }}
+          >
+            趋势分析
+          </button>
+          <button
+            onClick={() => setChartMode('compare')}
+            style={{
+              padding: '6px 14px', borderRadius: 6, border: 'none',
+              background: chartMode === 'compare' ? '#6366f1' : '#f3f4f6',
+              color: chartMode === 'compare' ? '#fff' : '#374151',
+              cursor: 'pointer', fontSize: 13, fontWeight: chartMode === 'compare' ? 600 : 400
+            }}
+          >
+            时段对比
+          </button>
+        </div>
       </div>
 
       <div style={{
@@ -98,11 +123,16 @@ function ServiceDetailPanel({ service, onClose }) {
         />
       </div>
 
-      <div style={{ marginBottom: 16 }}>
-        <HourSelector value={hours} onChange={setHours} />
-      </div>
-
-      <AvailabilityTrendChart serviceId={service.id} hours={hours} />
+      {chartMode === 'trend' ? (
+        <>
+          <div style={{ marginBottom: 16 }}>
+            <HourSelector value={hours} onChange={setHours} />
+          </div>
+          <AvailabilityTrendChart serviceId={service.id} hours={hours} />
+        </>
+      ) : (
+        <ComparisonChart serviceId={service.id} />
+      )}
 
       {service.summary?.error_message && (
         <div style={{
