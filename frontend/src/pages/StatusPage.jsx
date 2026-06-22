@@ -4,7 +4,8 @@ import { useApp } from '../App.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import Modal from '../components/Modal.jsx'
 import MiniAvailabilityBars from '../components/MiniAvailabilityBars.jsx'
-import { AvailabilityTrendChart, HourSelector, ComparisonChart } from '../components/Charts.jsx'
+import { AvailabilityTrendChart, HourSelector } from '../components/Charts.jsx'
+import ComparisonChart from '../components/ComparisonChart.jsx'
 import { formatRelativeTime } from '../lib/utils'
 
 function ServiceCard({ service, onClick, selected }) {
