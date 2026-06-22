@@ -4,37 +4,18 @@ export function exportComparisonImage(containerEl, serviceId) {
   const canvases = containerEl.querySelectorAll('canvas')
   if (canvases.length === 0) return
 
-  const canvasArray = Array.from(canvases)
+  const validCanvases = Array.from(canvases).filter(c => c.width > 0 && c.height > 0)
+  if (validCanvases.length === 0) return
 
-  const chartCanvases = canvasArray.filter(c => c.width > 0 && c.height > 0)
-  if (chartCanvases.length === 0) return
+  const EXPORT_SCALE = 2
+  const containerRect = containerEl.getBoundingClientRect()
 
-  const gap = 16
-  const dividerWidth = 6
-  const padding = 24
+  const cssWidth = containerRect.width
+  const cssHeight = containerRect.height
+  if (cssWidth <= 0 || cssHeight <= 0) return
 
-  let leftWidth = 0
-  let rightWidth = 0
-  let leftHeight = 0
-  let rightHeight = 0
-
-  const halfCount = Math.ceil(chartCanvases.length / 2)
-  for (let i = 0; i < chartCanvases.length; i++) {
-    const c = chartCanvases[i]
-    if (i < halfCount) {
-      leftWidth = Math.max(leftWidth, c.width)
-      leftHeight += c.height + gap
-    } else {
-      rightWidth = Math.max(rightWidth, c.width)
-      rightHeight += c.height + gap
-    }
-  }
-
-  leftHeight -= gap
-  rightHeight -= gap
-
-  const totalWidth = padding * 2 + leftWidth + dividerWidth + rightWidth
-  const totalHeight = padding * 2 + Math.max(leftHeight, rightHeight)
+  const totalWidth = Math.round(cssWidth * EXPORT_SCALE)
+  const totalHeight = Math.round(cssHeight * EXPORT_SCALE)
 
   const mergedCanvas = document.createElement('canvas')
   mergedCanvas.width = totalWidth
@@ -44,26 +25,26 @@ export function exportComparisonImage(containerEl, serviceId) {
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, totalWidth, totalHeight)
 
-  let yOffset = padding
-  for (let i = 0; i < halfCount && i < chartCanvases.length; i++) {
-    const c = chartCanvases[i]
-    ctx.drawImage(c, padding, yOffset, c.width, c.height)
-    yOffset += c.height + gap
-  }
+  const containerLeft = containerRect.left
+  const containerTop = containerRect.top
 
-  const dividerX = padding + leftWidth + dividerWidth / 2
-  const gradient = ctx.createLinearGradient(dividerX, 0, dividerX, totalHeight)
-  gradient.addColorStop(0, '#e5e7eb')
-  gradient.addColorStop(0.5, '#9ca3af')
-  gradient.addColorStop(1, '#e5e7eb')
-  ctx.fillStyle = gradient
-  ctx.fillRect(dividerX - 1.5, padding, 3, totalHeight - padding * 2)
+  for (const sourceCanvas of validCanvases) {
+    const r = sourceCanvas.getBoundingClientRect()
+    if (r.width <= 0 || r.height <= 0) continue
 
-  yOffset = padding
-  for (let i = halfCount; i < chartCanvases.length; i++) {
-    const c = chartCanvases[i]
-    ctx.drawImage(c, padding + leftWidth + dividerWidth, yOffset, c.width, c.height)
-    yOffset += c.height + gap
+    const relativeX = r.left - containerLeft
+    const relativeY = r.top - containerTop
+
+    const targetX = relativeX * EXPORT_SCALE
+    const targetY = relativeY * EXPORT_SCALE
+    const targetW = r.width * EXPORT_SCALE
+    const targetH = r.height * EXPORT_SCALE
+
+    try {
+      ctx.drawImage(sourceCanvas, targetX, targetY, targetW, targetH)
+    } catch (e) {
+      console.warn('Failed to draw canvas segment:', e)
+    }
   }
 
   const link = document.createElement('a')
